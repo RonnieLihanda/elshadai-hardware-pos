@@ -1,0 +1,120 @@
+import type { Category, Customer, ExpenseCategory, Product, Sale } from '../types'
+
+export const fallbackCategories: Category[] = [
+  { id: 'cat-paints', name: 'Paints & Painting Supplies' },
+  { id: 'cat-building', name: 'Cement & Building Materials' },
+  { id: 'cat-electrical', name: 'Electrical' },
+  { id: 'cat-fasteners', name: 'Nails & Fasteners' },
+  { id: 'cat-roofing', name: 'Roofing & Metal Works' },
+  { id: 'cat-tools', name: 'Tools & Hardware Accessories' },
+]
+
+export const fallbackProducts: Product[] = [
+  {
+    id: 'prod-1',
+    sku: 'PPS-0001',
+    legacy_code: '0203002',
+    name: 'VESTA EMULSION WHITE 4 LTRS',
+    category_id: 'cat-paints',
+    categories: { name: 'Paints & Painting Supplies' },
+    buying_price: 460,
+    selling_price: 700,
+    quantity_on_hand: 9,
+    unit: 'pc',
+    active: true,
+  },
+  {
+    id: 'prod-2',
+    sku: 'CBM-0001',
+    legacy_code: '1202009',
+    name: 'MOMBASA CEMENT SILVER',
+    category_id: 'cat-building',
+    categories: { name: 'Cement & Building Materials' },
+    buying_price: 800,
+    selling_price: 950,
+    quantity_on_hand: 20,
+    unit: 'pc',
+    active: true,
+  },
+  {
+    id: 'prod-3',
+    sku: 'NF-0001',
+    legacy_code: '0911011',
+    name: 'NAILS 2 INCH KGS',
+    category_id: 'cat-fasteners',
+    categories: { name: 'Nails & Fasteners' },
+    buying_price: 160,
+    selling_price: 250,
+    quantity_on_hand: 10,
+    unit: 'kg',
+    active: true,
+  },
+  {
+    id: 'prod-4',
+    sku: 'E-0001',
+    legacy_code: 'TET-003',
+    name: 'Cable 1.5 ile',
+    category_id: 'cat-electrical',
+    categories: { name: 'Electrical' },
+    buying_price: 3000,
+    selling_price: 5000,
+    quantity_on_hand: 1,
+    unit: 'pc',
+    active: true,
+  },
+  {
+    id: 'prod-5',
+    sku: 'RMW-0005',
+    legacy_code: 'TET-018',
+    name: 'welding rod',
+    category_id: 'cat-roofing',
+    categories: { name: 'Roofing & Metal Works' },
+    buying_price: 17,
+    selling_price: 40,
+    quantity_on_hand: 60,
+    unit: 'pc',
+    active: true,
+  },
+  {
+    id: 'prod-6',
+    sku: 'THA-0001',
+    legacy_code: 'TET-005',
+    name: 'insulating tape',
+    category_id: 'cat-tools',
+    categories: { name: 'Tools & Hardware Accessories' },
+    buying_price: 13,
+    selling_price: 50,
+    quantity_on_hand: 26,
+    unit: 'pc',
+    active: true,
+  },
+]
+
+export const fallbackCustomers: Customer[] = [
+  { id: 'cust-1', name: 'Walk-in customer', phone: null, balance_owed: 0 },
+  { id: 'cust-2', name: 'Musembe Builder', phone: '0712 000 000', balance_owed: 3250 },
+]
+
+export const fallbackSales: Sale[] = [
+  {
+    id: 'sale-1',
+    sale_number: 'INV-000001',
+    cashier_id: 'demo-user',
+    subtotal: 3450,
+    discount_amount: 100,
+    total_amount: 3350,
+    total_cost: 2677,
+    payment_method: 'mpesa',
+    status: 'completed',
+    created_at: new Date().toISOString(),
+    staff: { full_name: 'Demo cashier' },
+  },
+]
+
+export const fallbackExpenseCategories: ExpenseCategory[] = [
+  { id: 'exp-rent', name: 'Rent' },
+  { id: 'exp-utilities', name: 'Utilities' },
+  { id: 'exp-transport', name: 'Transport' },
+  { id: 'exp-stock', name: 'Stock Purchase' },
+  { id: 'exp-other', name: 'Other' },
+]
