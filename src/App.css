@@ -1026,10 +1026,58 @@ td {
     position: static;
     width: auto;
     height: auto;
+    gap: 12px;
+    padding: 14px 12px 12px;
+  }
+
+  .brand {
+    padding: 2px 2px 12px;
+  }
+
+  .brand div,
+  .sidebar a {
+    font-size: inherit;
+  }
+
+  .brand strong {
+    font-size: 14px;
+  }
+
+  .brand span {
+    font-size: 12px;
   }
 
   .sidebar nav {
-    grid-template-columns: repeat(4, 1fr);
+    display: flex;
+    gap: 8px;
+    margin-inline: -12px;
+    padding: 0 12px 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .sidebar nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .sidebar a {
+    flex: 0 0 auto;
+    justify-content: center;
+    min-width: max-content;
+    min-height: 40px;
+    padding: 0 13px;
+    border: 1px solid rgba(219, 234, 254, 0.18);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  .sidebar a.active,
+  .sidebar a:hover {
+    border-color: #2563eb;
+    background: #2563eb;
+    box-shadow: 0 8px 20px rgba(37, 99, 235, 0.28);
   }
 
   .workspace {
@@ -1094,7 +1142,7 @@ td {
 
 @media (max-width: 460px) {
   .sidebar nav {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: none;
   }
 
   .pos-metrics {
