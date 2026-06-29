@@ -27,6 +27,37 @@ create table staff (
 
 comment on table staff is 'Extends auth.users with role + display info. One row per login.';
 
+create or replace function public.handle_new_auth_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  insert into public.staff (id, full_name, phone, role, active)
+  values (
+    new.id,
+    coalesce(
+      nullif(new.raw_user_meta_data->>'full_name', ''),
+      split_part(new.email, '@', 1),
+      'New staff'
+    ),
+    nullif(new.raw_user_meta_data->>'phone', ''),
+    'cashier',
+    true
+  )
+  on conflict (id) do nothing;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute function public.handle_new_auth_user();
+
 -- Permission notes (enforced in RLS below + app-level UI gating):
 --   owner   -> full access: products, sales, expenses, reports, manage staff
 --   admin   -> same as owner except cannot manage staff/roles

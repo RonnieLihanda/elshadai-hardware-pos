@@ -121,6 +121,7 @@ function AppShell() {
         .from('staff')
         .select('*')
         .eq('id', data.user.id)
+        .eq('active', true)
         .maybeSingle()
 
       setStaff(staffRow)
@@ -224,8 +225,11 @@ function SetupBanner() {
 }
 
 function LoginPage({ onDemo }: { onDemo: () => void }) {
+  const [mode, setMode] = useState<'signin' | 'signup'>('signin')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [fullName, setFullName] = useState('')
+  const [phone, setPhone] = useState('')
   const [notice, setNotice] = useState('')
   const [saving, setSaving] = useState(false)
 
@@ -247,11 +251,83 @@ function LoginPage({ onDemo }: { onDemo: () => void }) {
     window.location.href = '/pos'
   }
 
+  async function signUp() {
+    if (!supabase) {
+      onDemo()
+      return
+    }
+
+    if (!fullName.trim() || !email.trim() || password.length < 6) {
+      setNotice('Enter your name, email, and a password with at least 6 characters.')
+      return
+    }
+
+    setSaving(true)
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        data: {
+          full_name: fullName.trim(),
+          phone: phone.trim() || null,
+        },
+      },
+    })
+    setSaving(false)
+
+    if (error) {
+      setNotice(error.message)
+      return
+    }
+
+    if (data.session) {
+      window.location.href = '/pos'
+      return
+    }
+
+    setNotice('Account created. Check your email to confirm the login, then sign in.')
+    setMode('signin')
+  }
+
   return (
     <div className="full-page">
       <div className="message-panel login-panel">
         <h1>Elshadai Hardware POS</h1>
-        <p>Sign in with a Supabase staff account.</p>
+        <p>{mode === 'signin' ? 'Sign in with a staff account.' : 'Create a staff login to access the POS.'}</p>
+        <div className="auth-switch">
+          <button
+            type="button"
+            className={mode === 'signin' ? 'active' : ''}
+            onClick={() => {
+              setMode('signin')
+              setNotice('')
+            }}
+          >
+            Sign in
+          </button>
+          <button
+            type="button"
+            className={mode === 'signup' ? 'active' : ''}
+            onClick={() => {
+              setMode('signup')
+              setNotice('')
+            }}
+          >
+            Create account
+          </button>
+        </div>
+        {mode === 'signup' && (
+          <>
+            <label>
+              Full name
+              <input value={fullName} onChange={(event) => setFullName(event.target.value)} />
+            </label>
+            <label>
+              Phone
+              <input value={phone} onChange={(event) => setPhone(event.target.value)} />
+            </label>
+          </>
+        )}
         <label>
           Email
           <input value={email} onChange={(event) => setEmail(event.target.value)} />
@@ -265,8 +341,8 @@ function LoginPage({ onDemo }: { onDemo: () => void }) {
           />
         </label>
         {notice && <p className="notice">{notice}</p>}
-        <button type="button" onClick={signIn} disabled={saving}>
-          {saving ? 'Signing in...' : 'Sign in'}
+        <button type="button" onClick={mode === 'signin' ? signIn : signUp} disabled={saving}>
+          {saving ? (mode === 'signin' ? 'Signing in...' : 'Creating account...') : mode === 'signin' ? 'Sign in' : 'Create account'}
         </button>
         {!isSupabaseConfigured && (
           <button className="secondary-action" type="button" onClick={onDemo}>
@@ -1759,12 +1835,6 @@ function DashboardPage({ staff }: { staff: Staff }) {
 function StaffPage({ staff }: { staff: Staff }) {
   const [staffRows, setStaffRows] = useState<Staff[]>([demoStaff])
   const [notice, setNotice] = useState('')
-  const [newStaffId, setNewStaffId] = useState('')
-  const [newStaffName, setNewStaffName] = useState('')
-  const [newStaffPhone, setNewStaffPhone] = useState('')
-  const [newStaffRole, setNewStaffRole] = useState<Role>('cashier')
-  const [newStaffActive, setNewStaffActive] = useState(true)
-  const [saving, setSaving] = useState(false)
 
   const loadStaff = useCallback(async () => {
     if (!supabase || staff.role !== 'owner') return
@@ -1787,52 +1857,6 @@ function StaffPage({ staff }: { staff: Staff }) {
     const { error } = await supabase.from('staff').update(changes).eq('id', member.id)
     setNotice(error ? error.message : 'Staff member updated.')
     if (!error) loadStaff()
-  }
-
-  async function addStaffMember(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const id = newStaffId.trim()
-    const fullName = newStaffName.trim()
-    const phone = newStaffPhone.trim()
-    const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-
-    if (!id || !fullName) {
-      setNotice('Enter the Auth UUID and staff name.')
-      return
-    }
-
-    if (!uuidPattern.test(id)) {
-      setNotice('Use the full Auth user UUID from Supabase Authentication.')
-      return
-    }
-
-    if (!supabase) {
-      setNotice('Demo mode: staff form is ready.')
-      return
-    }
-
-    setSaving(true)
-    const { error } = await supabase.from('staff').insert({
-      id,
-      full_name: fullName,
-      role: newStaffRole,
-      phone: phone || null,
-      active: newStaffActive,
-    })
-    setSaving(false)
-
-    if (error) {
-      setNotice(error.message)
-      return
-    }
-
-    setNotice('Staff member added.')
-    setNewStaffId('')
-    setNewStaffName('')
-    setNewStaffPhone('')
-    setNewStaffRole('cashier')
-    setNewStaffActive(true)
-    loadStaff()
   }
 
   return (
@@ -1868,71 +1892,27 @@ function StaffPage({ staff }: { staff: Staff }) {
           ])}
         />
       </div>
-      <form className="panel staff-form" onSubmit={addStaffMember}>
+      <div className="panel staff-form">
         <div className="panel-heading">
           <div>
-            <h2>Add staff</h2>
-            <p className="muted">Link a Supabase Auth login to this POS.</p>
+            <h2>Staff signup</h2>
+            <p className="muted">New staff can create their own login from the sign-in page.</p>
           </div>
           <span className="panel-icon">
             <UserPlus size={20} />
           </span>
         </div>
         <p className="muted">
-          Create the login in Supabase Authentication first, then insert a matching `staff` row
-          with that user's Auth UUID. This keeps password handling inside Supabase Auth.
+          Supabase assigns the Auth UUID automatically. The database then creates the matching staff
+          row as a cashier, and owners can change role or active status here.
         </p>
-        <label>
-          Auth user UUID
-          <input
-            value={newStaffId}
-            onChange={(event) => setNewStaffId(event.target.value)}
-            placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
-          />
-        </label>
-        <label>
-          Full name
-          <input
-            value={newStaffName}
-            onChange={(event) => setNewStaffName(event.target.value)}
-            placeholder="Staff member name"
-          />
-        </label>
-        <div className="mini-grid">
-          <label>
-            Role
-            <select
-              value={newStaffRole}
-              onChange={(event) => setNewStaffRole(event.target.value as Role)}
-            >
-              <option value="cashier">Cashier</option>
-              <option value="admin">Admin</option>
-              <option value="owner">Owner</option>
-            </select>
-          </label>
-          <label>
-            Phone
-            <input
-              value={newStaffPhone}
-              onChange={(event) => setNewStaffPhone(event.target.value)}
-              placeholder="Optional"
-            />
-          </label>
+        <div className="signup-steps">
+          <span>1. Staff opens Create account.</span>
+          <span>2. They enter name, phone, email, and password.</span>
+          <span>3. Owner reviews role and access here.</span>
         </div>
-        <label className="inline-check staff-active-check">
-          <input
-            type="checkbox"
-            checked={newStaffActive}
-            onChange={(event) => setNewStaffActive(event.target.checked)}
-          />
-          Active login
-        </label>
-        <button className="primary-action" type="submit" disabled={saving}>
-          <UserPlus size={18} />
-          {saving ? 'Adding staff...' : 'Add staff member'}
-        </button>
         {notice && <p className="notice">{notice}</p>}
-      </form>
+      </div>
     </section>
   )
 }
