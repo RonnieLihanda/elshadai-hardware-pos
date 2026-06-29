@@ -28,6 +28,7 @@ import {
   Smartphone,
   Tag,
   Trash2,
+  UserPlus,
   Users,
   WalletCards,
   X,
@@ -1758,6 +1759,12 @@ function DashboardPage({ staff }: { staff: Staff }) {
 function StaffPage({ staff }: { staff: Staff }) {
   const [staffRows, setStaffRows] = useState<Staff[]>([demoStaff])
   const [notice, setNotice] = useState('')
+  const [newStaffId, setNewStaffId] = useState('')
+  const [newStaffName, setNewStaffName] = useState('')
+  const [newStaffPhone, setNewStaffPhone] = useState('')
+  const [newStaffRole, setNewStaffRole] = useState<Role>('cashier')
+  const [newStaffActive, setNewStaffActive] = useState(true)
+  const [saving, setSaving] = useState(false)
 
   const loadStaff = useCallback(async () => {
     if (!supabase || staff.role !== 'owner') return
@@ -1780,6 +1787,52 @@ function StaffPage({ staff }: { staff: Staff }) {
     const { error } = await supabase.from('staff').update(changes).eq('id', member.id)
     setNotice(error ? error.message : 'Staff member updated.')
     if (!error) loadStaff()
+  }
+
+  async function addStaffMember(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const id = newStaffId.trim()
+    const fullName = newStaffName.trim()
+    const phone = newStaffPhone.trim()
+    const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+
+    if (!id || !fullName) {
+      setNotice('Enter the Auth UUID and staff name.')
+      return
+    }
+
+    if (!uuidPattern.test(id)) {
+      setNotice('Use the full Auth user UUID from Supabase Authentication.')
+      return
+    }
+
+    if (!supabase) {
+      setNotice('Demo mode: staff form is ready.')
+      return
+    }
+
+    setSaving(true)
+    const { error } = await supabase.from('staff').insert({
+      id,
+      full_name: fullName,
+      role: newStaffRole,
+      phone: phone || null,
+      active: newStaffActive,
+    })
+    setSaving(false)
+
+    if (error) {
+      setNotice(error.message)
+      return
+    }
+
+    setNotice('Staff member added.')
+    setNewStaffId('')
+    setNewStaffName('')
+    setNewStaffPhone('')
+    setNewStaffRole('cashier')
+    setNewStaffActive(true)
+    loadStaff()
   }
 
   return (
@@ -1815,14 +1868,71 @@ function StaffPage({ staff }: { staff: Staff }) {
           ])}
         />
       </div>
-      <div className="panel">
-        <h2>Add staff</h2>
+      <form className="panel staff-form" onSubmit={addStaffMember}>
+        <div className="panel-heading">
+          <div>
+            <h2>Add staff</h2>
+            <p className="muted">Link a Supabase Auth login to this POS.</p>
+          </div>
+          <span className="panel-icon">
+            <UserPlus size={20} />
+          </span>
+        </div>
         <p className="muted">
           Create the login in Supabase Authentication first, then insert a matching `staff` row
           with that user's Auth UUID. This keeps password handling inside Supabase Auth.
         </p>
+        <label>
+          Auth user UUID
+          <input
+            value={newStaffId}
+            onChange={(event) => setNewStaffId(event.target.value)}
+            placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+          />
+        </label>
+        <label>
+          Full name
+          <input
+            value={newStaffName}
+            onChange={(event) => setNewStaffName(event.target.value)}
+            placeholder="Staff member name"
+          />
+        </label>
+        <div className="mini-grid">
+          <label>
+            Role
+            <select
+              value={newStaffRole}
+              onChange={(event) => setNewStaffRole(event.target.value as Role)}
+            >
+              <option value="cashier">Cashier</option>
+              <option value="admin">Admin</option>
+              <option value="owner">Owner</option>
+            </select>
+          </label>
+          <label>
+            Phone
+            <input
+              value={newStaffPhone}
+              onChange={(event) => setNewStaffPhone(event.target.value)}
+              placeholder="Optional"
+            />
+          </label>
+        </div>
+        <label className="inline-check staff-active-check">
+          <input
+            type="checkbox"
+            checked={newStaffActive}
+            onChange={(event) => setNewStaffActive(event.target.checked)}
+          />
+          Active login
+        </label>
+        <button className="primary-action" type="submit" disabled={saving}>
+          <UserPlus size={18} />
+          {saving ? 'Adding staff...' : 'Add staff member'}
+        </button>
         {notice && <p className="notice">{notice}</p>}
-      </div>
+      </form>
     </section>
   )
 }

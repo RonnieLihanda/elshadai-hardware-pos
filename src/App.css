@@ -145,6 +145,29 @@
   padding: 16px;
 }
 
+.panel-heading {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.panel-heading h2 {
+  margin-bottom: 4px;
+}
+
+.panel-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  border-radius: 8px;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
 .pos-grid {
   grid-template-columns: minmax(0, 1fr) 420px;
   align-items: start;
@@ -744,6 +767,19 @@ td {
 
 .inline-check input {
   min-height: auto;
+}
+
+.staff-form {
+  display: grid;
+  gap: 12px;
+}
+
+.staff-form .primary-action {
+  margin-top: 0;
+}
+
+.staff-active-check {
+  width: fit-content;
 }
 
 .two-column {
