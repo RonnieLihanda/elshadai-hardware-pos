@@ -14,16 +14,23 @@ import {
   Boxes,
   ChartNoAxesCombined,
   CreditCard,
+  Landmark,
   LogOut,
+  Minus,
   PackagePlus,
+  Plus,
   Printer,
   ReceiptText,
   Search,
   Settings,
   ShieldCheck,
   ShoppingCart,
+  Smartphone,
+  Tag,
+  Trash2,
   Users,
   WalletCards,
+  X,
 } from 'lucide-react'
 import {
   Bar,
@@ -397,8 +404,11 @@ function useAppSettings() {
 
 function PosPage({ staff }: { staff: Staff }) {
   const { products, loading } = useProducts()
+  const { categories } = useCategories()
   const { customers, reload: reloadCustomers } = useCustomers()
   const [query, setQuery] = useState('')
+  const [categoryId, setCategoryId] = useState('')
+  const [stockFilter, setStockFilter] = useState<'all' | 'available' | 'low'>('all')
   const [cart, setCart] = useState<CartLine[]>([])
   const [discountMode, setDiscountMode] = useState<'amount' | 'percent'>('amount')
   const [discountInput, setDiscountInput] = useState(0)
@@ -413,12 +423,17 @@ function PosPage({ staff }: { staff: Staff }) {
   const filteredProducts = useMemo(() => {
     const normalized = query.toLowerCase().trim()
     return products.filter((product) => {
-      if (!normalized) return true
-      return `${product.name} ${product.sku} ${product.legacy_code ?? ''}`
+      const matchesSearch = !normalized || `${product.name} ${product.sku} ${product.legacy_code ?? ''}`
         .toLowerCase()
         .includes(normalized)
+      const matchesCategory = !categoryId || product.category_id === categoryId
+      const matchesStock =
+        stockFilter === 'all' ||
+        (stockFilter === 'available' && product.quantity_on_hand > 0) ||
+        (stockFilter === 'low' && product.quantity_on_hand <= 5)
+      return matchesSearch && matchesCategory && matchesStock
     })
-  }, [products, query])
+  }, [products, query, categoryId, stockFilter])
 
   const subtotal = cart.reduce((sum, line) => sum + line.product.selling_price * line.quantity, 0)
   const discountAmount =
@@ -428,6 +443,19 @@ function PosPage({ staff }: { staff: Staff }) {
   const total = Math.max(0, subtotal - discountAmount)
   const totalCost = cart.reduce((sum, line) => sum + line.product.buying_price * line.quantity, 0)
   const hasStockIssue = cart.some((line) => line.quantity > line.product.quantity_on_hand)
+  const cartQuantity = cart.reduce((sum, line) => sum + line.quantity, 0)
+  const lowStockCount = products.filter((product) => product.quantity_on_hand <= 5).length
+  const selectedCustomer = customers.find((customer) => customer.id === customerId)
+  const paymentOptions: Array<{
+    value: PaymentMethod
+    label: string
+    icon: typeof CreditCard
+  }> = [
+    { value: 'cash', label: 'Cash', icon: BadgeDollarSign },
+    { value: 'mpesa', label: 'M-Pesa', icon: Smartphone },
+    { value: 'bank_card', label: 'Bank/Card', icon: Landmark },
+    { value: 'credit', label: 'Credit', icon: WalletCards },
+  ]
 
   function addProduct(product: Product) {
     setNotice('')
@@ -450,8 +478,19 @@ function PosPage({ staff }: { staff: Staff }) {
       return
     }
     setCart((current) =>
-      current.map((line) => (line.product.id === productId ? { ...line, quantity } : line)),
+      current.map((line) =>
+        line.product.id === productId
+          ? { ...line, quantity: Math.min(line.product.quantity_on_hand, quantity) }
+          : line,
+      ),
     )
+  }
+
+  function clearCart() {
+    setCart([])
+    setDiscountInput(0)
+    setCustomerId('')
+    setNotice('')
   }
 
   async function completeSale() {
@@ -534,24 +573,69 @@ function PosPage({ staff }: { staff: Staff }) {
 
   return (
     <section className="page pos-grid">
-      <div className="page-heading">
-        <div>
+      <div className="pos-topbar">
+        <div className="pos-title">
           <span className="eyebrow">Counter</span>
           <h1>Point of sale</h1>
+          <p>Fast checkout for hardware inventory, credit customers, and receipts.</p>
         </div>
-        <span className="muted">{loading ? 'Loading inventory' : `${products.length} active items`}</span>
+        <div className="pos-metrics">
+          <Kpi label="Products" value={loading ? '...' : String(products.length)} />
+          <Kpi label="Low stock" value={String(lowStockCount)} />
+          <Kpi label="Cart items" value={String(cartQuantity)} />
+        </div>
       </div>
 
       <div className="panel product-picker">
-        <label className="search-box">
-          <Search size={18} />
-          <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search by item, SKU, or old code"
-          />
-        </label>
-        <div className="product-list">
+        <div className="pos-toolbar">
+          <label className="search-box pos-search">
+            <Search size={18} />
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search by item, SKU, or old code"
+            />
+            {query && (
+              <button className="ghost-icon" type="button" onClick={() => setQuery('')} title="Clear search">
+                <X size={16} />
+              </button>
+            )}
+          </label>
+          <div className="stock-tabs">
+            {(['all', 'available', 'low'] as const).map((filter) => (
+              <button
+                key={filter}
+                type="button"
+                className={stockFilter === filter ? 'active' : ''}
+                onClick={() => setStockFilter(filter)}
+              >
+                {filter === 'all' ? 'All' : filter === 'available' ? 'In stock' : 'Low'}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="category-strip">
+          <button
+            type="button"
+            className={!categoryId ? 'active' : ''}
+            onClick={() => setCategoryId('')}
+          >
+            All categories
+          </button>
+          {categories.map((category) => (
+            <button
+              key={category.id}
+              type="button"
+              className={categoryId === category.id ? 'active' : ''}
+              onClick={() => setCategoryId(category.id)}
+            >
+              {category.name}
+            </button>
+          ))}
+        </div>
+
+        <div className="product-list product-card-grid">
           {filteredProducts.map((product) => (
             <button
               className="product-row"
@@ -561,9 +645,10 @@ function PosPage({ staff }: { staff: Staff }) {
               disabled={product.quantity_on_hand <= 0}
             >
               <div>
+                <span className="sku-pill">{product.sku}</span>
                 <strong>{product.name}</strong>
                 <span>
-                  {product.sku} / {product.categories?.name ?? 'Uncategorized'}
+                  {product.categories?.name ?? 'Uncategorized'}
                 </span>
               </div>
               <div className="product-price">
@@ -572,15 +657,34 @@ function PosPage({ staff }: { staff: Staff }) {
                   {product.quantity_on_hand} in stock
                 </span>
               </div>
+              <span className="add-affordance">
+                <Plus size={16} />
+                Add
+              </span>
             </button>
           ))}
+          {filteredProducts.length === 0 && (
+            <div className="empty-state">
+              <Search size={22} />
+              <strong>No matching products</strong>
+              <span>Try another search or category.</span>
+            </div>
+          )}
         </div>
       </div>
 
       <aside className="panel cart-panel">
         <div className="cart-title">
-          <h2>Cart</h2>
-          <span>{cart.length} lines</span>
+          <div>
+            <h2>Current sale</h2>
+            <span>{cart.length} lines / {cartQuantity} items</span>
+          </div>
+          {cart.length > 0 && (
+            <button className="ghost-button" type="button" onClick={clearCart}>
+              <Trash2 size={15} />
+              Clear
+            </button>
+          )}
         </div>
         <div className="cart-lines">
           {cart.length === 0 && <p className="empty">Select products to start a sale.</p>}
@@ -588,11 +692,11 @@ function PosPage({ staff }: { staff: Staff }) {
             <div className="cart-line" key={line.product.id}>
               <div>
                 <strong>{line.product.name}</strong>
-                <span>{formatMoney(line.product.selling_price)} each</span>
+                <span>{formatMoney(line.product.selling_price)} each / {formatMoney(line.product.selling_price * line.quantity)}</span>
               </div>
               <div className="qty-control">
-                <button type="button" onClick={() => updateQty(line.product.id, line.quantity - 1)}>
-                  -
+                <button type="button" onClick={() => updateQty(line.product.id, line.quantity - 1)} title="Decrease">
+                  <Minus size={14} />
                 </button>
                 <input
                   type="number"
@@ -601,15 +705,27 @@ function PosPage({ staff }: { staff: Staff }) {
                   value={line.quantity}
                   onChange={(event) => updateQty(line.product.id, Number(event.target.value))}
                 />
-                <button type="button" onClick={() => updateQty(line.product.id, line.quantity + 1)}>
-                  +
+                <button type="button" onClick={() => updateQty(line.product.id, line.quantity + 1)} title="Increase">
+                  <Plus size={14} />
                 </button>
               </div>
+              <button
+                className="line-remove"
+                type="button"
+                onClick={() => updateQty(line.product.id, 0)}
+                title="Remove item"
+              >
+                <Trash2 size={15} />
+              </button>
             </div>
           ))}
         </div>
 
         <div className="checkout-controls">
+          <div className="checkout-section-label">
+            <Tag size={16} />
+            Discount
+          </div>
           <div className="segmented">
             <button
               className={discountMode === 'amount' ? 'active' : ''}
@@ -627,7 +743,7 @@ function PosPage({ staff }: { staff: Staff }) {
             </button>
           </div>
           <label>
-            Discount
+            Discount value
             <input
               type="number"
               min="0"
@@ -635,18 +751,28 @@ function PosPage({ staff }: { staff: Staff }) {
               onChange={(event) => setDiscountInput(Number(event.target.value))}
             />
           </label>
-          <label>
+          <div className="discount-shortcuts">
+            <button type="button" onClick={() => setDiscountInput(0)}>None</button>
+            <button type="button" onClick={() => { setDiscountMode('percent'); setDiscountInput(5) }}>5%</button>
+            <button type="button" onClick={() => { setDiscountMode('percent'); setDiscountInput(10) }}>10%</button>
+          </div>
+          <div className="checkout-section-label">
+            <CreditCard size={16} />
             Payment
-            <select
-              value={paymentMethod}
-              onChange={(event) => setPaymentMethod(event.target.value as PaymentMethod)}
-            >
-              <option value="cash">Cash</option>
-              <option value="mpesa">M-Pesa</option>
-              <option value="bank_card">Bank/Card</option>
-              <option value="credit">Credit</option>
-            </select>
-          </label>
+          </div>
+          <div className="payment-grid">
+            {paymentOptions.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                className={paymentMethod === option.value ? 'active' : ''}
+                onClick={() => setPaymentMethod(option.value)}
+              >
+                <option.icon size={18} />
+                {option.label}
+              </button>
+            ))}
+          </div>
           {paymentMethod === 'credit' && (
             <div className="credit-customer-panel">
               <label>
@@ -679,6 +805,9 @@ function PosPage({ staff }: { staff: Staff }) {
               <button className="secondary-action" type="button" onClick={quickCreateCustomer}>
                 Add customer
               </button>
+              {selectedCustomer && (
+                <p className="selected-customer">Selected: {selectedCustomer.name}</p>
+              )}
             </div>
           )}
         </div>
